@@ -1,1 +1,1780 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Jul-Jeopardy</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        christmas: {
+                            red: '#991b1b',
+                            redDark: '#7f1d1d',
+                            green: '#14532d',
+                            greenDark: '#052e16',
+                            navy: '#0f172a',
+                            navyLight: '#1e293b',
+                            gold: '#f59e0b',
+                            goldLight: '#fde68a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
 
+    <style>
+        /* Grundläggande tema och bakgrund (även för helskärm och backdrop) */
+        html,
+        body,
+        html:fullscreen,
+        html:-webkit-full-screen,
+        body:fullscreen,
+        body:-webkit-full-screen,
+        html.css-fullscreen,
+        body.css-fullscreen {
+            background-color: #070d19;
+            background-image: radial-gradient(circle at top center, #1e293b 0%, #0f172a 55%, #070d19 100%);
+            background-attachment: fixed;
+            color: #f8fafc;
+        }
+
+        ::backdrop,
+        ::-webkit-backdrop {
+            background-color: #070d19;
+            background-image: radial-gradient(circle at top center, #1e293b 0%, #0f172a 55%, #070d19 100%);
+        }
+
+        body {
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+        }
+
+        /* CSS-fallback för helskärmsläge (t.ex. iPad Safari eller inbäddad förhandsgranskning) */
+        html.css-fullscreen,
+        body.css-fullscreen {
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
+        body.css-fullscreen {
+            position: fixed;
+            inset: 0;
+            overflow-y: auto;
+            z-index: 9999;
+        }
+
+        /* Kompaktare sidhuvud i helskärm för att maximera spelplan och poängtabell */
+        :fullscreen header,
+        :-webkit-full-screen header,
+        body.css-fullscreen header {
+            padding-top: 0.35rem;
+            padding-bottom: 0.35rem;
+        }
+
+        /* Lås hela spelvyn till exakt en skärmbild utan skrollning på alla enheter */
+        html.game-active,
+        body.game-active {
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
+        body.game-active .app-content {
+            height: 100vh;
+            height: 100dvh;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* Responsiv textstorlek för kategorier och spelrutor så allt ryms utan skroll */
+        .category-title-text {
+            font-size: clamp(0.62rem, 1.35vw, 1.15rem);
+            line-height: 1.15;
+            hyphens: auto;
+        }
+
+        .tile-points-text {
+            font-size: clamp(1rem, min(3.2vw, 4.5vh), 2.75rem);
+            line-height: 1;
+        }
+
+        /* Guldig text-gradient */
+        .text-gold-gradient {
+            background: linear-gradient(135deg, #fef08a 0%, #f59e0b 50%, #fde047 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Spelrutor på Jeopardy-brädet */
+        .jeopardy-tile {
+            background: linear-gradient(145deg, #991b1b 0%, #7f1d1d 100%);
+            border: 2px solid rgba(251, 191, 36, 0.35);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .jeopardy-tile:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.02);
+            background: linear-gradient(145deg, #b91c1c 0%, #991b1b 100%);
+            border-color: #fbbf24;
+            box-shadow: 0 10px 25px rgba(245, 158, 11, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+
+        .jeopardy-tile:active:not(:disabled) {
+            transform: translateY(0) scale(0.98);
+        }
+
+        .jeopardy-tile.completed {
+            background: rgba(15, 23, 42, 0.6);
+            border: 2px dashed rgba(148, 163, 184, 0.25);
+            box-shadow: none;
+            cursor: default;
+        }
+
+        /* Kategori-rubriker */
+        .category-header {
+            background: linear-gradient(180deg, #14532d 0%, #052e16 100%);
+            border: 2px solid rgba(251, 191, 36, 0.5);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Snö-canvas i bakgrunden */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Konfetti-canvas för vinnarskärm */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        /* Innehåll ligger ovanför snön */
+        .app-content {
+            position: relative;
+            z-index: 10;
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Animationer */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.92); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .animate-pop-in {
+            animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes pulseGold {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+        }
+        .leader-glow {
+            animation: pulseGold 2.5s infinite;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- Animerad snö i bakgrunden -->
+    <canvas id="snow-canvas"></canvas>
+    <!-- Konfetti för vinnarskärm -->
+    <canvas id="confetti-canvas" class="hidden"></canvas>
+
+    <!-- Global Toast-notifikation -->
+    <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Huvudapplikation -->
+    <div class="app-content flex flex-col">
+
+        <!-- Toppmeny (alltid synlig för snabba inställningar som helskärm, snö & ljud) -->
+        <header class="w-full bg-slate-950/70 backdrop-blur-md border-b border-amber-500/20 px-3 sm:px-5 py-1.5 sm:py-2 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 cursor-pointer min-w-0" onclick="app.goToStartWithConfirm()">
+                <div class="truncate">
+                    <h1 class="font-display text-lg sm:text-2xl font-extrabold text-gold-gradient tracking-wide leading-tight truncate">Jul-Jeopardy</h1>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <!-- Helskärm -->
+                <button id="btn-toggle-fullscreen" onclick="app.toggleFullscreen()" class="flex items-center gap-1.5 px-2.5 sm:px-3 min-h-[36px] sm:min-h-[40px] rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-medium text-slate-200 transition" title="Växla helskärmsläge">
+                    <span id="fullscreen-icon" aria-hidden="true">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                    </span>
+                    <span id="fullscreen-status-text" class="hidden sm:inline">Helskärm</span>
+                </button>
+                <!-- Växla snö -->
+                <button id="btn-toggle-snow" onclick="app.toggleSnow()" class="flex items-center gap-1.5 px-2.5 sm:px-3 min-h-[36px] sm:min-h-[40px] rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-medium text-slate-200 transition" title="Slå på/av snöfall">
+                    <span id="snow-status-text">Snö: På</span>
+                </button>
+                <!-- Växla ljud -->
+                <button id="btn-toggle-sound" onclick="app.toggleSound()" class="flex items-center gap-1.5 px-2.5 sm:px-3 min-h-[36px] sm:min-h-[40px] rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-medium text-slate-200 transition" title="Slå på/av ljudeffekter">
+                    <span id="sound-icon" aria-hidden="true">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+                    </span>
+                    <span id="sound-status-text" class="hidden sm:inline">Ljud: På</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- ================================================================= -->
+        <!-- VY 1: STARTSIDA & INSTÄLLNINGAR                                   -->
+        <!-- ================================================================= -->
+        <main id="view-start" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+            <div class="text-center mb-6 sm:mb-8">
+                <h2 class="font-display text-4xl sm:text-6xl font-black text-gold-gradient mb-3 drop-shadow">Jul-Jeopardy</h2>
+                <p class="text-slate-300 text-base sm:text-lg max-w-2xl mx-auto">
+                    Välj antal lag, döp lagen och ställ in spelreglerna nedan. Sedan är ni redo att köra igång direkt på projektorn!
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Vänster/Mitten: Lag & Inställningar (7 kolumner) -->
+                <div class="lg:col-span-7 space-y-6">
+                    <!-- Kort: Välj lag -->
+                    <div class="bg-slate-900/85 backdrop-blur-md border border-amber-500/30 rounded-2xl p-5 sm:p-6 shadow-2xl">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+                            <h3 class="text-xl font-bold text-amber-300 flex items-center gap-2">
+                                1. Välj lag & lagnamn
+                            </h3>
+                            <div class="flex items-center gap-2 bg-slate-800 p-1.5 rounded-xl border border-slate-700">
+                                <span class="text-xs sm:text-sm text-slate-300 px-2 font-medium">Antal lag:</span>
+                                <div id="team-count-buttons" class="flex gap-1">
+                                    <!-- Genereras av JS (2-6) -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="team-names-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <!-- Lagnamnsfält genereras av JS -->
+                        </div>
+                    </div>
+
+                    <!-- Kort: Spelinställningar -->
+                    <div class="bg-slate-900/85 backdrop-blur-md border border-amber-500/30 rounded-2xl p-5 sm:p-6 shadow-2xl">
+                        <h3 class="text-xl font-bold text-amber-300 flex items-center gap-2 mb-4">
+                            2. Spelregler & poängsättning
+                        </h3>
+
+                        <div class="space-y-4">
+                            <!-- Regel 1: Minuspoäng vid fel -->
+                            <label class="flex items-start justify-between gap-4 p-4 rounded-xl bg-slate-800/70 border border-slate-700/80 cursor-pointer hover:border-amber-500/40 transition">
+                                <div>
+                                    <div class="font-semibold text-white text-base">Minuspoäng vid fel svar</div>
+                                    <div class="text-sm text-slate-400 mt-0.5">
+                                        Om aktiverad får laget minuspoäng motsvarande rutans värde vid fel svar. Annars ges 0 poäng.
+                                    </div>
+                                </div>
+                                <div class="relative inline-flex items-center shrink-0 mt-1">
+                                    <input type="checkbox" id="setting-minus-points" class="sr-only peer" checked>
+                                    <div class="w-12 h-7 bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                                </div>
+                            </label>
+
+                            <!-- Regel 2: Annat lag får gissa vid fel -->
+                            <label class="flex items-start justify-between gap-4 p-4 rounded-xl bg-slate-800/70 border border-slate-700/80 cursor-pointer hover:border-amber-500/40 transition">
+                                <div>
+                                    <div class="font-semibold text-white text-base">Annat lag får chansen vid fel svar</div>
+                                    <div class="text-sm text-slate-400 mt-0.5">
+                                        Om ett lag svarar fel kan läraren låta ett annat lag gissa på samma fråga innan rutan stängs.
+                                    </div>
+                                </div>
+                                <div class="relative inline-flex items-center shrink-0 mt-1">
+                                    <input type="checkbox" id="setting-allow-steal" class="sr-only peer" checked>
+                                    <div class="w-12 h-7 bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Höger: Hur spelet går till & Startknappar (5 kolumner) -->
+                <div class="lg:col-span-5 space-y-6">
+                    <!-- Regelruta -->
+                    <div class="bg-gradient-to-br from-emerald-950/90 to-slate-900/95 backdrop-blur-md border border-emerald-500/40 rounded-2xl p-5 sm:p-6 shadow-2xl">
+                        <h3 class="text-xl font-bold text-amber-300 flex items-center gap-2 mb-3">
+                            Hur spelet går till
+                        </h3>
+                        <ul class="space-y-3 text-slate-200 text-sm sm:text-base leading-relaxed">
+                            <li class="flex gap-3">
+                                <span class="text-amber-400 font-bold shrink-0">1.</span>
+                                <span>Ett lag väljer en <strong>kategori</strong> och en <strong>poängnivå</strong> (100–500). Ju högre poäng, desto klurigare!</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="text-amber-400 font-bold shrink-0">2.</span>
+                                <span>På skärmen visas ett <strong>påstående</strong> (själva svaret i klassisk Jeopardy-stil).</span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="text-amber-400 font-bold shrink-0">3.</span>
+                                <span>Det gissande laget måste svara <strong>i form av en fråga</strong>, till exempel: <em class="text-amber-200">"Vad är en lussekatt?"</em> eller <em class="text-amber-200">"Vem är Rudolf?"</em></span>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="text-amber-400 font-bold shrink-0">4.</span>
+                                <span>Läraren väljer vilket lag som svarar och klickar på <strong>Rätt</strong> eller <strong>Fel</strong>. Poängen räknas ut automatiskt i högerspalten!</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Åtgärdsknappar -->
+                    <div class="flex flex-col gap-3">
+                        <button onclick="app.startGame()" class="w-full min-h-[56px] py-4 px-6 rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-amber-600 hover:from-red-600 hover:to-amber-500 text-white font-extrabold text-xl shadow-xl shadow-red-950/50 border-2 border-amber-300/60 transition transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-3">
+                            Starta spelet
+                        </button>
+
+                        <button onclick="app.openAdmin('start')" class="w-full min-h-[48px] py-3.5 px-6 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-amber-200 font-semibold text-base border border-amber-500/30 transition flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                            Administrera frågor (Admin)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ================================================================= -->
+        <!-- VY 2: SPELPLAN & HÖGERSPALT (ALLTID SYNLIG)                       -->
+        <!-- ================================================================= -->
+        <main id="view-game" class="hidden flex-1 min-h-0 overflow-hidden w-full max-w-[1920px] mx-auto px-2 sm:px-4 py-2 flex flex-col">
+            <div class="flex flex-col md:flex-row gap-2 sm:gap-3 flex-1 min-h-0 overflow-hidden">
+                
+                <!-- VÄNSTER: SPELBRÄDE (anpassar sig alltid efter återstående höjd & bredd) -->
+                <section class="w-full md:w-[74%] lg:w-[76%] flex flex-col flex-1 min-h-0 overflow-hidden">
+                    <!-- Statusrad ovanför brädet -->
+                    <div class="flex items-center justify-between gap-2 mb-1.5 px-1 shrink-0">
+                        <div class="flex items-center gap-1.5 text-xs sm:text-sm text-slate-300">
+                            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                            <span>Framsteg: <strong id="progress-counter" class="text-amber-300">0 / 25</strong></span>
+                        </div>
+                        <div class="text-[11px] sm:text-xs text-slate-400 truncate">
+                            <span id="active-rules-badge" class="text-amber-200/90 font-medium"></span>
+                        </div>
+                    </div>
+
+                    <!-- Själva Jeopardy-rutnätet (5 kolumner x 6 rader inkl. rubrik, ryms alltid i rutan) -->
+                    <div class="flex-1 min-h-0 overflow-hidden flex flex-col">
+                        <div id="jeopardy-board" class="grid grid-cols-5 grid-rows-[auto_repeat(5,minmax(0,1fr))] gap-1.5 sm:gap-2.5 w-full flex-1 min-h-0">
+                            <!-- Genereras dynamiskt av JS -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- HÖGER: POÄNGTABELL & KONTROLLER (alltid synlig på samma skärmbild) -->
+                <aside class="w-full md:w-[26%] lg:w-[24%] max-h-[38%] md:max-h-none md:h-full flex flex-col gap-2 min-h-0 shrink-0 overflow-hidden">
+                    <!-- Poängtabell -->
+                    <div class="bg-slate-900/90 backdrop-blur-md border-2 border-amber-500/40 rounded-2xl p-2 sm:p-3 shadow-2xl flex-1 flex flex-col min-h-0 overflow-hidden">
+                        <div class="flex items-center justify-between border-b border-slate-700/80 pb-1.5 mb-1.5 shrink-0">
+                            <h2 class="font-display text-sm sm:text-lg font-bold text-amber-300 flex items-center gap-2">
+                                Poängtabell
+                            </h2>
+                            <span class="text-[10px] sm:text-xs text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded-md">Live</span>
+                        </div>
+
+                        <!-- Lista med lag (kompakt rutnät på mobil, vertikal lista på iPad/dator) -->
+                        <div id="scoreboard-list" class="grid grid-cols-2 md:flex md:flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto pr-0.5">
+                            <!-- Genereras dynamiskt av JS -->
+                        </div>
+                    </div>
+
+                    <!-- Snabbfunktioner för läraren -->
+                    <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-2xl p-2 shadow-xl space-y-1.5 shrink-0">
+                        <button onclick="app.showWinnerScreen()" class="w-full py-1.5 sm:py-2 px-3 rounded-xl bg-gradient-to-r from-amber-600 to-yellow-500 hover:from-amber-500 hover:to-yellow-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow transition flex items-center justify-center gap-1.5">
+                            Avsluta & visa vinnare
+                        </button>
+                        <div class="grid grid-cols-3 md:grid-cols-2 gap-1.5">
+                            <button onclick="app.openAdmin('game')" class="py-1.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-200 text-xs font-semibold border border-slate-700 transition flex items-center justify-center gap-1">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                                Admin
+                            </button>
+                            <button onclick="app.confirmResetBoard()" class="py-1.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition flex items-center justify-center gap-1">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                Återställ
+                            </button>
+                            <button onclick="app.goToStartWithConfirm()" class="md:col-span-2 py-1.5 px-2 rounded-xl bg-slate-800/60 hover:bg-slate-800 text-slate-300 text-xs font-medium border border-slate-700/60 transition flex items-center justify-center">
+                                Startsida
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+
+            </div>
+        </main>
+
+        <!-- ================================================================= -->
+        <!-- VY 3: ADMINFUNKTION                                               -->
+        <!-- ================================================================= -->
+        <main id="view-admin" class="hidden flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6">
+            <div class="bg-slate-900/90 backdrop-blur-md border border-amber-500/40 rounded-2xl p-5 sm:p-7 shadow-2xl">
+                <!-- Admin Header -->
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-700 pb-5 mb-6">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-900/60 border border-emerald-500/40 text-emerald-300 text-xs font-semibold mb-1.5">
+                            Upplåst adminläge
+                        </div>
+                        <h2 class="font-display text-2xl sm:text-3xl font-bold text-amber-300">Administrera kategorier & frågor</h2>
+                        <p class="text-sm text-slate-400 mt-1">Alla ändringar sparas automatiskt i webbläsaren (localStorage).</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="app.saveAdminChanges(true)" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow transition flex items-center gap-1.5">
+                            Spara ändringar
+                        </button>
+                        <button onclick="app.closeAdmin()" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow transition flex items-center gap-1.5">
+                            Tillbaka
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Import / Export / Återställ verktygsrad -->
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-800/70 p-3.5 rounded-xl border border-slate-700 mb-6">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="app.exportJSON()" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                            Exportera JSON
+                        </button>
+                        <label class="min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                            Importera JSON
+                            <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="app.importJSON(event)">
+                        </label>
+                    </div>
+                    <button onclick="app.confirmResetDefaults()" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-red-900/60 hover:bg-red-800 text-red-200 border border-red-700/50 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                        Återställ standardfrågor
+                    </button>
+                </div>
+
+                <!-- Flikar för de 5 kategorierna -->
+                <div id="admin-category-tabs" class="flex flex-wrap gap-2 mb-5">
+                    <!-- Genereras av JS -->
+                </div>
+
+                <!-- Redigeringsområde för vald kategori -->
+                <div id="admin-editor-container" class="space-y-4">
+                    <!-- Genereras av JS -->
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODAL: FRÅGEVY (NÄR EN RUTA KLICKAS)                              -->
+    <!-- ================================================================= -->
+    <div id="question-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-sm">
+        <div class="animate-pop-in w-full max-w-4xl bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-amber-400/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            
+            <!-- Modal Header -->
+            <div class="bg-gradient-to-r from-red-900 via-red-800 to-red-900 px-6 py-4 border-b border-amber-400/40 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <span id="modal-category-badge" class="px-3 py-1 rounded-full bg-slate-950/50 border border-amber-300/40 text-amber-200 text-sm sm:text-base font-bold">Kategori</span>
+                </div>
+                <div id="modal-points-badge" class="font-display text-2xl sm:text-3xl font-black text-amber-300 drop-shadow">
+                    300 p
+                </div>
+            </div>
+
+            <!-- Modal Body (Scrollable om skärmen är liten) -->
+            <div class="p-6 sm:p-8 overflow-y-auto space-y-6 flex-1">
+                <!-- Påståendet -->
+                <div class="text-center py-4 sm:py-6 px-4 rounded-2xl bg-slate-800/60 border border-slate-700/80">
+                    <div class="text-xs uppercase tracking-widest text-amber-400/80 font-bold mb-2">Påstående</div>
+                    <p id="modal-clue-text" class="text-2xl sm:text-4xl font-bold text-white leading-snug">
+                        Här visas påståendet...
+                    </p>
+                </div>
+
+                <!-- Rätt fråga/svar (fälls ut vid klick) -->
+                <div class="text-center">
+                    <button id="btn-reveal-answer" onclick="app.toggleAnswerReveal()" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-300 font-semibold text-sm sm:text-base transition inline-flex items-center gap-2">
+                        Visa rätt fråga / svar
+                    </button>
+
+                    <div id="modal-answer-box" class="hidden mt-4 p-4 sm:p-5 rounded-2xl bg-emerald-950/80 border-2 border-emerald-500/50 animate-pop-in">
+                        <div class="text-xs uppercase tracking-widest text-emerald-300 font-bold mb-1">Rätt svar (i form av fråga)</div>
+                        <p id="modal-answer-text" class="text-xl sm:text-2xl font-extrabold text-emerald-100">
+                            Vad är...?
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Välj vilket lag som svarar -->
+                <div class="border-t border-slate-800 pt-5">
+                    <div class="text-sm font-semibold text-slate-300 mb-3 text-center">
+                        Välj vilket lag som svarar:
+                    </div>
+                    <div id="modal-team-selector" class="flex flex-wrap justify-center gap-2.5">
+                        <!-- Lagknappar genereras av JS -->
+                    </div>
+                    <p id="modal-steal-info" class="hidden text-center text-xs sm:text-sm text-amber-300 mt-3 font-medium">
+                        <!-- Visas om ett lag svarat fel och ett annat lag får gissa -->
+                    </p>
+                </div>
+            </div>
+
+            <!-- Modal Footer (Bedömningsknappar) -->
+            <div class="bg-slate-900/95 px-6 py-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <button onclick="app.closeQuestionAsDone()" class="min-h-[44px] px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm transition">
+                    Ingen svarade rätt / Stäng ruta
+                </button>
+
+                <div class="flex items-center gap-3">
+                    <button id="btn-answer-wrong" onclick="app.handleAnswer(false)" disabled class="min-h-[44px] px-5 py-3 rounded-xl bg-red-800 hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base shadow transition flex items-center gap-2">
+                        <span id="btn-wrong-label">Fel svar</span>
+                    </button>
+                    <button id="btn-answer-correct" onclick="app.handleAnswer(true)" disabled class="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-950/50 transition flex items-center gap-2">
+                        <span id="btn-correct-label">Rätt svar</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODAL: VINNARSKÄRM                                                -->
+    <!-- ================================================================= -->
+    <div id="winner-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
+        <div class="animate-pop-in w-full max-w-2xl bg-gradient-to-b from-red-950 via-slate-900 to-slate-950 border-2 border-amber-400 rounded-3xl p-6 sm:p-8 shadow-2xl text-center relative overflow-hidden">
+            <h2 class="font-display text-3xl sm:text-5xl font-black text-gold-gradient mb-2">Grattis till vinsten!</h2>
+            <p id="winner-subtitle" class="text-amber-200 text-lg sm:text-xl font-semibold mb-6">
+                <!-- Vinnande lag -->
+            </p>
+
+            <!-- Slutresultat / Prispall -->
+            <div id="winner-standings" class="space-y-2.5 mb-8 text-left max-h-[40vh] overflow-y-auto pr-1">
+                <!-- Genereras av JS -->
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-3">
+                <button onclick="app.closeWinnerModal()" class="min-h-[44px] px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm sm:text-base transition">
+                    Tillbaka till brädet
+                </button>
+                <button onclick="app.playAgainSameTeams()" class="min-h-[44px] px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white font-bold text-sm sm:text-base shadow transition">
+                    Spela igen (nollställ poäng)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODAL: BEKRÄFTELSEDIALOG (ERSÄTTER confirm())                     -->
+    <!-- ================================================================= -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="animate-pop-in w-full max-w-md bg-slate-900 border border-amber-500/40 rounded-2xl p-6 shadow-2xl">
+            <h3 id="confirm-title" class="text-xl font-bold text-amber-300 mb-2">Bekräfta</h3>
+            <p id="confirm-message" class="text-slate-300 text-sm sm:text-base mb-6">Är du säker?</p>
+            <div class="flex justify-end gap-3">
+                <button onclick="app.closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition">
+                    Avbryt
+                </button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-600 text-white font-bold text-sm transition">
+                    Ja, fortsätt
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MODAL: ADMIN-INLOGGNING (LÖSENORDSSKYDD)                          -->
+    <!-- ================================================================= -->
+    <div id="admin-login-modal" class="hidden fixed inset-0 z-[85] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
+        <div class="animate-pop-in w-full max-w-md bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-amber-500/50 rounded-3xl p-6 sm:p-7 shadow-2xl">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-11 h-11 rounded-2xl bg-red-900/80 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                </div>
+                <div>
+                    <h3 class="font-display text-2xl font-bold text-amber-300 leading-tight">Adminläge</h3>
+                    <p class="text-xs sm:text-sm text-slate-400">Ange adminkoden för att redigera frågorna.</p>
+                </div>
+            </div>
+
+            <form onsubmit="app.submitAdminLogin(event)" class="space-y-4">
+                <div>
+                    <label for="admin-password-input" class="block text-xs uppercase tracking-wider text-slate-300 font-semibold mb-1.5">Adminkod</label>
+                    <input type="password" id="admin-password-input" autocomplete="off" placeholder="Skriv adminkod..."
+                           class="w-full px-4 py-3 rounded-xl bg-slate-800/90 border border-slate-700 text-white text-base font-medium focus:outline-none focus:border-amber-400 transition">
+                </div>
+
+                <p id="admin-login-error" class="hidden text-sm font-semibold text-red-400 bg-red-950/60 border border-red-500/40 rounded-xl px-3.5 py-2.5">
+                    Fel adminkod. Försök igen.
+                </p>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="app.closeAdminLoginModal()" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition">
+                        Avbryt
+                    </button>
+                    <button type="submit" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-700 to-amber-600 hover:from-red-600 hover:to-amber-500 text-white font-bold text-sm shadow border border-amber-300/40 transition">
+                        Lås upp
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- JAVASCRIPT: SPELLOGIK, DATA, LJUD & ANIMATIONER                   -->
+    <!-- ================================================================= -->
+    <script>
+        /**
+         * Standardfrågor (25 st, 5 kategorier x 5 nivåer) på svenska.
+         */
+        const DEFAULT_CATEGORIES = [
+            {
+                id: 'cat-1',
+                name: 'Jultraditioner',
+                questions: [
+                    { points: 100, clue: 'Vad heter perioden med fyra söndagar innan jul?', answer: 'Advent' },
+                    { points: 200, clue: 'Vad kallas dagen den 26:e december?', answer: 'Annandag jul' },
+                    { points: 300, clue: 'Vilken tid börjar Kalle Anka på julafton?', answer: 'Kl. 15.00' },
+                    { points: 400, clue: 'Vilken fiskprodukt ingår i Janssons frestelse?', answer: 'Ansjovis' },
+                    { points: 500, clue: 'I vilken svensk stad finns den stora berömda halmbocken som ofta brinner kring jul?', answer: 'Gävle' }
+                ]
+            },
+            {
+                id: 'cat-2',
+                name: 'Jul på film',
+                questions: [
+                    { points: 100, clue: 'Vad heter snögubben i Frost?', answer: 'Olof (Olaf)' },
+                    { points: 200, clue: 'Vad hette julkalendern 2025?', answer: 'Tidstjuven (kontrollera gärna i Admin)' },
+                    { points: 300, clue: 'Vad heter skådespelaren som spelar jultomten i årets julkalender?', answer: 'Fyll i aktuellt svar i Admin' },
+                    { points: 400, clue: 'Vad heter huvudkaraktären i julfilmen Elf?', answer: 'Buddy' },
+                    { points: 500, clue: 'I vilken stad utspelar sig stora delar av filmen “Ensam hemma 2”?', answer: 'New York' }
+                ]
+            },
+            {
+                id: 'cat-3',
+                name: 'Gissa jullåten',
+                questions: [
+                    { points: 100, clue: 'Vad heter låten Bjällerklang på engelska?', answer: 'Jingle Bells' },
+                    { points: 200, clue: 'Vem sjunger den kända jullåten “All I Want For Christmas”?', answer: 'Mariah Carey' },
+                    { points: 300, clue: 'Vilken kvinnlig artist sjunger låten “Santa Tell Me”?', answer: 'Ariana Grande' },
+                    { points: 400, clue: 'Vilken kanadensisk artist släppte låten “Mistletoe” 2011?', answer: 'Justin Bieber' },
+                    { points: 500, clue: 'Vilken låt ska man undvika att lyssna på om man deltar i “Whamageddon”?', answer: 'Last Christmas (av Wham!)' }
+                ]
+            },
+            {
+                id: 'cat-4',
+                name: 'Jul runt om i världen',
+                questions: [
+                    { points: 100, clue: 'Vad får tomten i USA istället för gröt?', answer: 'Mjölk och kakor (cookies and milk)' },
+                    { points: 200, clue: 'Vad är det för årstid i Australien när man firar jul?', answer: 'Sommar' },
+                    { points: 300, clue: 'I vilket land ligger staden Rovaniemi som brukar kallas för tomtens hemstad?', answer: 'Finland' },
+                    { points: 400, clue: 'Från vem/vilka får barnen traditionellt presenter den 6:e januari i Spanien?', answer: 'De tre vise männen (Los Reyes Magos)' },
+                    { points: 500, clue: 'På vilken snabbmatsrestaurang äter man på julafton i Japan?', answer: 'KFC (Kentucky Fried Chicken)' }
+                ]
+            },
+            {
+                id: 'cat-5',
+                name: 'Julens klurigheter',
+                questions: [
+                    { points: 100, clue: 'Tomten har åtta renar. Hur många ben har renarna tillsammans?', answer: '32 ben' },
+                    { points: 200, clue: 'En julgran har 48 julkulor. En fjärdedel är röda. Hur många kulor är röda?', answer: '12 kulor' },
+                    { points: 300, clue: 'En julklapp kostar 240 kr och säljs med 20% rabatt. Vad blir priset?', answer: '192 kr' },
+                    { points: 400, clue: 'Tomten börjar att dela ut julklappar kl 22.45 och håller på i 3h och 40 min. Vilken tid är han klar?', answer: 'Kl. 02.25' },
+                    { points: 500, clue: 'Fem personer ger exakt en julklapp till var och en av de andra personerna. Hur många julklappar delas ut totalt?', answer: '20 julklappar' }
+                ]
+            }
+        ];
+
+        const DEFAULT_TEAM_NAMES = [
+            'Tomtenissarna',
+            'Renarna',
+            'Pepparkakorna',
+            'Snögubbarna',
+            'Julstjärnorna',
+            'Snöflingorna'
+        ];
+
+        const STORAGE_KEY = 'jul_jeopardy_categories_v2';
+
+        /**
+         * Enkel ljudeffekt-motor med Web Audio API (inga externa ljudfiler behövs)
+         */
+        const SoundFX = {
+            ctx: null,
+            enabled: true,
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) this.ctx = new AudioContext();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            playTone(freq, type, duration, delay = 0, volume = 0.15) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+                gain.gain.setValueAtTime(volume, this.ctx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(this.ctx.currentTime + delay);
+                osc.stop(this.ctx.currentTime + delay + duration);
+            },
+            click() {
+                this.playTone(520, 'sine', 0.08, 0, 0.1);
+            },
+            correct() {
+                this.playTone(523.25, 'triangle', 0.15, 0, 0.18);    // C5
+                this.playTone(659.25, 'triangle', 0.15, 0.1, 0.18);  // E5
+                this.playTone(783.99, 'triangle', 0.35, 0.2, 0.2);   // G5
+            },
+            wrong() {
+                this.playTone(220, 'sawtooth', 0.2, 0, 0.12);
+                this.playTone(175, 'sawtooth', 0.35, 0.15, 0.12);
+            },
+            fanfare() {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((n, i) => {
+                    this.playTone(n, 'triangle', i === 3 ? 0.6 : 0.18, i * 0.13, 0.2);
+                });
+            }
+        };
+
+        /**
+         * Huvudapplikationens tillstånd och metoder
+         */
+        const app = {
+            categories: [],
+            teams: [],
+            teamCount: 4,
+            settings: {
+                minusPoints: true,
+                allowSteal: true
+            },
+            completedTiles: {},
+            activeQuestion: null,
+            adminReturnView: 'start',
+            adminActiveCatIndex: 0,
+            adminUnlocked: false,
+            pendingAdminReturnView: 'start',
+            confirmCallback: null,
+            snowEnabled: true,
+
+            init() {
+                this.loadCategories();
+                this.renderTeamSetup();
+                SnowEffect.start();
+                document.addEventListener('fullscreenchange', () => this.updateFullscreenUI());
+                document.addEventListener('webkitfullscreenchange', () => this.updateFullscreenUI());
+            },
+
+            loadCategories() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed) && parsed.length === 5) {
+                            this.categories = parsed;
+                            return;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Kunde inte läsa sparade frågor:', e);
+                }
+                this.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+            },
+
+            saveCategoriesToStorage() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.categories));
+                } catch (e) {
+                    console.error('Kunde inte spara till localStorage:', e);
+                }
+            },
+
+            showToast(message, type = 'info') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                const colors = {
+                    success: 'bg-emerald-700 border-emerald-400 text-white',
+                    error: 'bg-red-800 border-red-400 text-white',
+                    info: 'bg-slate-800 border-amber-400 text-amber-100'
+                };
+                toast.className = `px-5 py-3 rounded-2xl border shadow-2xl font-semibold text-sm sm:text-base animate-pop-in ${colors[type] || colors.info}`;
+                toast.textContent = message;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.3s ease';
+                    setTimeout(() => toast.remove(), 300);
+                }, 2600);
+            },
+
+            switchView(viewName) {
+                document.getElementById('view-start').classList.add('hidden');
+                document.getElementById('view-game').classList.add('hidden');
+                document.getElementById('view-admin').classList.add('hidden');
+                document.getElementById(`view-${viewName}`).classList.remove('hidden');
+
+                const isGame = viewName === 'game';
+                document.documentElement.classList.toggle('game-active', isGame);
+                document.body.classList.toggle('game-active', isGame);
+
+                window.scrollTo({ top: 0, behavior: 'auto' });
+            },
+
+            // =================================================================
+            // STARTSIDA: LAGINSTÄLLNINGAR & START
+            // =================================================================
+
+            renderTeamSetup() {
+                const countContainer = document.getElementById('team-count-buttons');
+                const namesContainer = document.getElementById('team-names-container');
+                if (!countContainer || !namesContainer) return;
+
+                const existingNames = [];
+                for (let i = 0; i < 6; i++) {
+                    const input = document.getElementById(`team-name-input-${i}`);
+                    if (input) {
+                        existingNames[i] = input.value;
+                    } else if (this.teams[i]) {
+                        existingNames[i] = this.teams[i].name;
+                    }
+                }
+
+                countContainer.innerHTML = '';
+                for (let count = 2; count <= 6; count++) {
+                    const isActive = count === this.teamCount;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `w-9 h-9 rounded-lg font-bold text-sm transition ${
+                        isActive
+                            ? 'bg-amber-500 text-slate-950 shadow'
+                            : 'bg-slate-700/80 text-slate-300 hover:bg-slate-600'
+                    }`;
+                    btn.textContent = count;
+                    btn.onclick = () => {
+                        SoundFX.click();
+                        this.teamCount = count;
+                        this.renderTeamSetup();
+                    };
+                    countContainer.appendChild(btn);
+                }
+
+                namesContainer.innerHTML = '';
+                for (let i = 0; i < this.teamCount; i++) {
+                    const val = existingNames[i] !== undefined ? existingNames[i] : DEFAULT_TEAM_NAMES[i];
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'flex items-center gap-2 bg-slate-800/70 border border-slate-700/80 rounded-xl px-3 py-2 focus-within:border-amber-400 transition';
+                    wrapper.innerHTML = `
+                        <span class="w-7 h-7 rounded-lg bg-red-900/80 border border-amber-400/40 text-amber-300 font-bold text-xs flex items-center justify-center shrink-0">${i + 1}</span>
+                        <input type="text" id="team-name-input-${i}" value="${this.escapeHtml(val)}" placeholder="Lag ${i + 1}"
+                               class="w-full bg-transparent text-white font-semibold text-sm sm:text-base focus:outline-none">
+                    `;
+                    namesContainer.appendChild(wrapper);
+                }
+            },
+
+            startGame() {
+                SoundFX.click();
+
+                this.teams = [];
+                for (let i = 0; i < this.teamCount; i++) {
+                    const input = document.getElementById(`team-name-input-${i}`);
+                    const name = (input && input.value.trim()) ? input.value.trim() : (DEFAULT_TEAM_NAMES[i] || `Lag ${i + 1}`);
+                    this.teams.push({ name, score: 0 });
+                }
+
+                const minusEl = document.getElementById('setting-minus-points');
+                const stealEl = document.getElementById('setting-allow-steal');
+                this.settings.minusPoints = minusEl ? minusEl.checked : true;
+                this.settings.allowSteal = stealEl ? stealEl.checked : true;
+
+                this.completedTiles = {};
+
+                const rulesBadge = document.getElementById('active-rules-badge');
+                if (rulesBadge) {
+                    const parts = [];
+                    parts.push(this.settings.minusPoints ? 'Minuspoäng vid fel' : 'Inga minuspoäng');
+                    parts.push(this.settings.allowSteal ? 'Stöldchans aktiv' : 'Ingen stöldchans');
+                    rulesBadge.textContent = parts.join(' • ');
+                }
+
+                this.renderBoard();
+                this.renderScoreboard();
+                this.switchView('game');
+            },
+
+            // =================================================================
+            // SPELBRÄDE & POÄNGTABELL
+            // =================================================================
+
+            renderBoard() {
+                const board = document.getElementById('jeopardy-board');
+                if (!board) return;
+                board.innerHTML = '';
+
+                this.categories.forEach((cat) => {
+                    const header = document.createElement('div');
+                    header.className = 'category-header rounded-lg sm:rounded-xl px-1 sm:px-2 py-1.5 sm:py-2.5 flex items-center justify-center text-center min-w-0';
+                    header.innerHTML = `
+                        <span class="font-display font-bold text-amber-200 category-title-text break-words overflow-hidden">
+                            ${this.escapeHtml(cat.name)}
+                        </span>
+                    `;
+                    board.appendChild(header);
+                });
+
+                for (let qIdx = 0; qIdx < 5; qIdx++) {
+                    for (let catIdx = 0; catIdx < 5; catIdx++) {
+                        const q = this.categories[catIdx].questions[qIdx];
+                        const key = `${catIdx}-${qIdx}`;
+                        const isDone = Boolean(this.completedTiles[key]);
+
+                        const tile = document.createElement('button');
+                        tile.type = 'button';
+                        tile.disabled = isDone;
+                        tile.className = `jeopardy-tile rounded-lg sm:rounded-2xl flex flex-col items-center justify-center p-1 sm:p-2 min-h-0 h-full w-full ${isDone ? 'completed' : 'cursor-pointer'}`;
+
+                        if (isDone) {
+                            tile.innerHTML = `
+                                <span class="text-slate-500 font-semibold text-[10px] sm:text-sm uppercase tracking-wider">Klar</span>
+                            `;
+                        } else {
+                            tile.innerHTML = `
+                                <span class="font-display font-black tile-points-text text-gold-gradient drop-shadow">${q.points}</span>
+                            `;
+                            tile.onclick = () => this.openQuestion(catIdx, qIdx);
+                        }
+
+                        board.appendChild(tile);
+                    }
+                }
+
+                const doneCount = Object.keys(this.completedTiles).length;
+                const progressEl = document.getElementById('progress-counter');
+                if (progressEl) {
+                    progressEl.textContent = `${doneCount} / 25`;
+                }
+            },
+
+            renderScoreboard() {
+                const list = document.getElementById('scoreboard-list');
+                if (!list) return;
+                list.innerHTML = '';
+
+                const maxScore = Math.max(...this.teams.map(t => t.score), 0);
+
+                this.teams.forEach((team, idx) => {
+                    const isLeader = maxScore > 0 && team.score === maxScore;
+                    const card = document.createElement('div');
+                    card.className = `rounded-xl px-2.5 py-1.5 sm:py-2 border transition flex flex-col justify-center md:flex-1 md:min-h-[54px] md:max-h-[88px] ${
+                        isLeader
+                            ? 'bg-gradient-to-r from-amber-950/70 to-slate-800/90 border-amber-400/70 leader-glow'
+                            : 'bg-slate-800/70 border-slate-700/80'
+                    }`;
+
+                    const scoreColor = team.score < 0 ? 'text-red-400' : (isLeader ? 'text-amber-300' : 'text-white');
+
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="w-5 h-5 rounded-md bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300 flex items-center justify-center shrink-0">${idx + 1}</span>
+                                <span class="font-bold text-xs sm:text-sm text-white truncate">${this.escapeHtml(team.name)}</span>
+                            </div>
+                            <span class="font-display font-black text-base sm:text-xl ${scoreColor} shrink-0">${team.score} p</span>
+                        </div>
+                        <div class="flex items-center justify-end gap-1 mt-1">
+                            <button type="button" onclick="app.adjustScore(${idx}, -100)" class="px-2 py-0.5 rounded-md bg-slate-900/90 hover:bg-red-900/80 text-slate-300 hover:text-white text-[10px] sm:text-xs font-semibold border border-slate-700 transition">-100</button>
+                            <button type="button" onclick="app.adjustScore(${idx}, 100)" class="px-2 py-0.5 rounded-md bg-slate-900/90 hover:bg-emerald-800/80 text-slate-300 hover:text-white text-[10px] sm:text-xs font-semibold border border-slate-700 transition">+100</button>
+                        </div>
+                    `;
+                    list.appendChild(card);
+                });
+            },
+
+            adjustScore(teamIndex, delta) {
+                if (!this.teams[teamIndex]) return;
+                SoundFX.click();
+                this.teams[teamIndex].score += delta;
+                this.renderScoreboard();
+            },
+
+            // =================================================================
+            // FRÅGEMODAL & BEDÖMNING
+            // =================================================================
+
+            openQuestion(catIndex, qIndex) {
+                SoundFX.click();
+                const cat = this.categories[catIndex];
+                const q = cat.questions[qIndex];
+
+                this.activeQuestion = {
+                    catIndex,
+                    qIndex,
+                    points: q.points,
+                    selectedTeamIndex: null,
+                    triedTeamIndices: []
+                };
+
+                document.getElementById('modal-category-badge').textContent = cat.name;
+                document.getElementById('modal-points-badge').textContent = `${q.points} p`;
+                document.getElementById('modal-clue-text').textContent = q.clue;
+                document.getElementById('modal-answer-text').textContent = q.answer;
+
+                document.getElementById('modal-answer-box').classList.add('hidden');
+                document.getElementById('btn-reveal-answer').textContent = 'Visa rätt fråga / svar';
+
+                const stealInfo = document.getElementById('modal-steal-info');
+                stealInfo.classList.add('hidden');
+                stealInfo.textContent = '';
+
+                this.renderModalTeamSelector();
+                this.updateAnswerButtons();
+
+                document.getElementById('question-modal').classList.remove('hidden');
+            },
+
+            toggleAnswerReveal() {
+                SoundFX.click();
+                const box = document.getElementById('modal-answer-box');
+                const btn = document.getElementById('btn-reveal-answer');
+                const isHidden = box.classList.contains('hidden');
+                if (isHidden) {
+                    box.classList.remove('hidden');
+                    btn.textContent = 'Dölj rätt fråga / svar';
+                } else {
+                    box.classList.add('hidden');
+                    btn.textContent = 'Visa rätt fråga / svar';
+                }
+            },
+
+            renderModalTeamSelector() {
+                const container = document.getElementById('modal-team-selector');
+                if (!container || !this.activeQuestion) return;
+                container.innerHTML = '';
+
+                this.teams.forEach((team, idx) => {
+                    const hasTried = this.activeQuestion.triedTeamIndices.includes(idx);
+                    const isSelected = this.activeQuestion.selectedTeamIndex === idx;
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.disabled = hasTried;
+                    btn.className = `min-h-[44px] px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base transition border-2 ${
+                        hasTried
+                            ? 'bg-slate-900/60 border-slate-800 text-slate-600 line-through cursor-not-allowed'
+                            : isSelected
+                                ? 'bg-amber-500 border-amber-200 text-slate-950 shadow-lg scale-105'
+                                : 'bg-slate-800 border-slate-700 text-slate-200 hover:border-amber-400/60 hover:bg-slate-700'
+                    }`;
+                    btn.textContent = team.name;
+                    btn.onclick = () => this.selectAnsweringTeam(idx);
+                    container.appendChild(btn);
+                });
+            },
+
+            selectAnsweringTeam(teamIndex) {
+                if (!this.activeQuestion) return;
+                SoundFX.click();
+                this.activeQuestion.selectedTeamIndex = teamIndex;
+                this.renderModalTeamSelector();
+                this.updateAnswerButtons();
+            },
+
+            updateAnswerButtons() {
+                const btnCorrect = document.getElementById('btn-answer-correct');
+                const btnWrong = document.getElementById('btn-answer-wrong');
+                const labelCorrect = document.getElementById('btn-correct-label');
+                const labelWrong = document.getElementById('btn-wrong-label');
+
+                if (!this.activeQuestion || this.activeQuestion.selectedTeamIndex === null) {
+                    btnCorrect.disabled = true;
+                    btnWrong.disabled = true;
+                    labelCorrect.textContent = 'Rätt svar';
+                    labelWrong.textContent = 'Fel svar';
+                    return;
+                }
+
+                const pts = this.activeQuestion.points;
+                btnCorrect.disabled = false;
+                btnWrong.disabled = false;
+                labelCorrect.textContent = `Rätt (+${pts} p)`;
+                labelWrong.textContent = this.settings.minusPoints ? `Fel (-${pts} p)` : 'Fel (0 p)';
+            },
+
+            handleAnswer(isCorrect) {
+                if (!this.activeQuestion || this.activeQuestion.selectedTeamIndex === null) return;
+
+                const teamIdx = this.activeQuestion.selectedTeamIndex;
+                const team = this.teams[teamIdx];
+                const pts = this.activeQuestion.points;
+
+                if (isCorrect) {
+                    SoundFX.correct();
+                    team.score += pts;
+                    this.showToast(`Rätt svar! ${team.name} får +${pts} poäng.`, 'success');
+                    this.closeQuestionAsDone();
+                } else {
+                    SoundFX.wrong();
+                    if (this.settings.minusPoints) {
+                        team.score -= pts;
+                        this.showToast(`Fel svar! ${team.name} får -${pts} poäng.`, 'error');
+                    } else {
+                        this.showToast(`Fel svar från ${team.name}.`, 'error');
+                    }
+
+                    this.activeQuestion.triedTeamIndices.push(teamIdx);
+                    this.activeQuestion.selectedTeamIndex = null;
+                    this.renderScoreboard();
+
+                    const remainingTeams = this.teams.length - this.activeQuestion.triedTeamIndices.length;
+                    if (this.settings.allowSteal && remainingTeams > 0) {
+                        const stealInfo = document.getElementById('modal-steal-info');
+                        stealInfo.textContent = `${team.name} svarade fel. Ett annat lag kan nu gissa på frågan!`;
+                        stealInfo.classList.remove('hidden');
+                        this.renderModalTeamSelector();
+                        this.updateAnswerButtons();
+                    } else {
+                        this.closeQuestionAsDone();
+                    }
+                }
+            },
+
+            closeQuestionAsDone() {
+                if (this.activeQuestion) {
+                    const key = `${this.activeQuestion.catIndex}-${this.activeQuestion.qIndex}`;
+                    this.completedTiles[key] = true;
+                    this.activeQuestion = null;
+                }
+                document.getElementById('question-modal').classList.add('hidden');
+                this.renderBoard();
+                this.renderScoreboard();
+
+                if (Object.keys(this.completedTiles).length >= 25) {
+                    setTimeout(() => this.showWinnerScreen(), 500);
+                }
+            },
+
+            // =================================================================
+            // VINNARSKÄRM
+            // =================================================================
+
+            showWinnerScreen() {
+                SoundFX.fanfare();
+                ConfettiEffect.start();
+
+                const sorted = [...this.teams].sort((a, b) => b.score - a.score);
+                const topScore = sorted.length > 0 ? sorted[0].score : 0;
+                const winners = sorted.filter(t => t.score === topScore);
+
+                const subtitle = document.getElementById('winner-subtitle');
+                if (winners.length === 1) {
+                    subtitle.textContent = `${winners[0].name} vinner med ${winners[0].score} poäng!`;
+                } else if (winners.length > 1) {
+                    const names = winners.map(w => w.name).join(' & ');
+                    subtitle.textContent = `Oavgjort i toppen! ${names} delar vinsten på ${topScore} poäng!`;
+                } else {
+                    subtitle.textContent = 'Spelet är avslutat!';
+                }
+
+                const standingsEl = document.getElementById('winner-standings');
+                standingsEl.innerHTML = '';
+                sorted.forEach((team, idx) => {
+                    const isFirst = team.score === topScore;
+                    const row = document.createElement('div');
+                    row.className = `flex items-center justify-between px-4 py-3 rounded-xl border ${
+                        isFirst
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-100'
+                            : 'bg-slate-800/70 border-slate-700 text-slate-200'
+                    }`;
+                    row.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-lg ${isFirst ? 'bg-amber-500 text-slate-950' : 'bg-slate-700 text-slate-300'} font-black text-sm flex items-center justify-center">${idx + 1}</span>
+                            <span class="font-bold text-base sm:text-lg">${this.escapeHtml(team.name)}</span>
+                        </div>
+                        <span class="font-display font-black text-xl sm:text-2xl ${isFirst ? 'text-amber-300' : 'text-white'}">${team.score} p</span>
+                    `;
+                    standingsEl.appendChild(row);
+                });
+
+                document.getElementById('winner-modal').classList.remove('hidden');
+            },
+
+            closeWinnerModal() {
+                SoundFX.click();
+                ConfettiEffect.stop();
+                document.getElementById('winner-modal').classList.add('hidden');
+            },
+
+            playAgainSameTeams() {
+                SoundFX.click();
+                ConfettiEffect.stop();
+                document.getElementById('winner-modal').classList.add('hidden');
+                this.teams.forEach(t => t.score = 0);
+                this.completedTiles = {};
+                this.renderBoard();
+                this.renderScoreboard();
+                this.showToast('Ny omgång startad med samma lag!', 'info');
+            },
+
+            // =================================================================
+            // ADMINFUNKTION (LÖSENORDSSKYDDAD)
+            // =================================================================
+
+            openAdmin(returnView = 'start') {
+                SoundFX.click();
+                if (!this.adminUnlocked) {
+                    this.pendingAdminReturnView = returnView;
+                    const input = document.getElementById('admin-password-input');
+                    const errorEl = document.getElementById('admin-login-error');
+                    input.value = '';
+                    errorEl.classList.add('hidden');
+                    document.getElementById('admin-login-modal').classList.remove('hidden');
+                    setTimeout(() => input.focus(), 50);
+                    return;
+                }
+                this.adminReturnView = returnView;
+                this.renderAdminTabs();
+                this.renderAdminEditor();
+                this.switchView('admin');
+            },
+
+            closeAdminLoginModal() {
+                SoundFX.click();
+                document.getElementById('admin-login-modal').classList.add('hidden');
+            },
+
+            submitAdminLogin(event) {
+                event.preventDefault();
+                const input = document.getElementById('admin-password-input');
+                const errorEl = document.getElementById('admin-login-error');
+                if (input.value === 'MunkenJul') {
+                    SoundFX.correct();
+                    this.adminUnlocked = true;
+                    document.getElementById('admin-login-modal').classList.add('hidden');
+                    this.adminReturnView = this.pendingAdminReturnView;
+                    this.renderAdminTabs();
+                    this.renderAdminEditor();
+                    this.switchView('admin');
+                } else {
+                    SoundFX.wrong();
+                    errorEl.classList.remove('hidden');
+                    input.value = '';
+                    input.focus();
+                }
+            },
+
+            closeAdmin() {
+                this.saveAdminChanges(false);
+                if (this.adminReturnView === 'game') {
+                    this.renderBoard();
+                    this.switchView('game');
+                } else {
+                    this.switchView('start');
+                }
+            },
+
+            renderAdminTabs() {
+                const tabs = document.getElementById('admin-category-tabs');
+                tabs.innerHTML = '';
+                this.categories.forEach((cat, idx) => {
+                    const isActive = idx === this.adminActiveCatIndex;
+                    const btn = document.createElement('button');
+                    btn.className = `px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition border ${
+                        isActive
+                            ? 'bg-amber-500 text-slate-950 border-amber-300 shadow'
+                            : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                    }`;
+                    btn.textContent = `${idx + 1}. ${cat.name}`;
+                    btn.onclick = () => {
+                        this.saveCurrentAdminTabInputs();
+                        this.adminActiveCatIndex = idx;
+                        this.renderAdminTabs();
+                        this.renderAdminEditor();
+                    };
+                    tabs.appendChild(btn);
+                });
+            },
+
+            renderAdminEditor() {
+                const container = document.getElementById('admin-editor-container');
+                const cat = this.categories[this.adminActiveCatIndex];
+
+                let html = `
+                    <div class="bg-slate-800/80 border border-amber-500/30 rounded-2xl p-4 sm:p-5">
+                        <label class="block text-xs uppercase tracking-wider text-amber-300 font-bold mb-2">Kategorinamn (Kolumn ${this.adminActiveCatIndex + 1})</label>
+                        <input type="text" id="admin-cat-name" value="${this.escapeHtml(cat.name)}"
+                               oninput="app.saveCurrentAdminTabInputs()"
+                               class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold text-base sm:text-lg focus:outline-none focus:border-amber-400">
+                    </div>
+                `;
+
+                cat.questions.forEach((q, qIdx) => {
+                    html += `
+                        <div class="bg-slate-800/60 border border-slate-700/80 rounded-2xl p-4 sm:p-5 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="px-3 py-1 rounded-lg bg-red-900/80 border border-amber-400/40 text-amber-300 font-display font-bold text-base">${q.points} poäng</span>
+                                <span class="text-xs text-slate-400">Nivå ${qIdx + 1} av 5</span>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Påstående (visas på skärmen)</label>
+                                    <textarea id="admin-q-clue-${qIdx}" rows="3" oninput="app.saveCurrentAdminTabInputs()"
+                                              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400">${this.escapeHtml(q.clue)}</textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-emerald-300 mb-1.5">Rätt svar (i form av en fråga, t.ex. "Vad är...?")</label>
+                                    <textarea id="admin-q-answer-${qIdx}" rows="3" oninput="app.saveCurrentAdminTabInputs()"
+                                              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-emerald-100 text-sm focus:outline-none focus:border-emerald-400">${this.escapeHtml(q.answer)}</textarea>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = html;
+            },
+
+            saveCurrentAdminTabInputs() {
+                const cat = this.categories[this.adminActiveCatIndex];
+                const nameInput = document.getElementById('admin-cat-name');
+                if (nameInput) {
+                    cat.name = nameInput.value.trim() || `Kategori ${this.adminActiveCatIndex + 1}`;
+                }
+                cat.questions.forEach((q, qIdx) => {
+                    const clueEl = document.getElementById(`admin-q-clue-${qIdx}`);
+                    const ansEl = document.getElementById(`admin-q-answer-${qIdx}`);
+                    if (clueEl) q.clue = clueEl.value;
+                    if (ansEl) q.answer = ansEl.value;
+                });
+                this.saveCategoriesToStorage();
+            },
+
+            saveAdminChanges(showMessage = true) {
+                this.saveCurrentAdminTabInputs();
+                this.renderAdminTabs();
+                if (showMessage) {
+                    SoundFX.correct();
+                    this.showToast('Alla ändringar är sparade!', 'success');
+                }
+            },
+
+            exportJSON() {
+                this.saveCurrentAdminTabInputs();
+                const dataStr = JSON.stringify(this.categories, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'jul-jeopardy-fragor.json';
+                a.click();
+                URL.revokeObjectURL(url);
+                this.showToast('Frågorna har exporterats som JSON!', 'info');
+            },
+
+            importJSON(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const imported = JSON.parse(e.target.result);
+                        if (Array.isArray(imported) && imported.length === 5 && imported.every(c => c.name && Array.isArray(c.questions) && c.questions.length === 5)) {
+                            this.categories = imported;
+                            this.saveCategoriesToStorage();
+                            this.renderAdminTabs();
+                            this.renderAdminEditor();
+                            this.showToast('Frågeset importerat!', 'success');
+                        } else {
+                            this.showToast('Ogiltigt format. Filen måste innehålla 5 kategorier med 5 frågor vardera.', 'error');
+                        }
+                    } catch (err) {
+                        this.showToast('Kunde inte läsa JSON-filen.', 'error');
+                    }
+                    event.target.value = '';
+                };
+                reader.readAsText(file);
+            },
+
+            // =================================================================
+            // BEKRÄFTELSER & GLOBALA KONTROLLER
+            // =================================================================
+
+            openConfirmModal(title, message, onConfirm) {
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-message').textContent = message;
+                this.confirmCallback = onConfirm;
+                document.getElementById('confirm-ok-btn').onclick = () => {
+                    this.closeConfirmModal();
+                    if (this.confirmCallback) this.confirmCallback();
+                };
+                document.getElementById('confirm-modal').classList.remove('hidden');
+            },
+
+            closeConfirmModal() {
+                document.getElementById('confirm-modal').classList.add('hidden');
+            },
+
+            confirmResetBoard() {
+                this.openConfirmModal(
+                    'Återställ spelbräde?',
+                    'Vill du nollställa alla gjorda rutor och alla lags poäng för en ny omgång?',
+                    () => {
+                        this.teams.forEach(t => t.score = 0);
+                        this.completedTiles = {};
+                        this.renderBoard();
+                        this.renderScoreboard();
+                        this.showToast('Spelbrädet är återställt!', 'info');
+                    }
+                );
+            },
+
+            confirmResetDefaults() {
+                this.openConfirmModal(
+                    'Återställ standardfrågor?',
+                    'Detta ersätter dina egna ändringar med de 25 ursprungliga julfrågorna.',
+                    () => {
+                        this.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+                        this.saveCategoriesToStorage();
+                        this.renderAdminTabs();
+                        this.renderAdminEditor();
+                        this.showToast('Standardfrågorna har återställts!', 'info');
+                    }
+                );
+            },
+
+            goToStartWithConfirm() {
+                const isGameVisible = !document.getElementById('view-game').classList.contains('hidden');
+                if (isGameVisible && Object.keys(this.completedTiles).length > 0) {
+                    this.openConfirmModal(
+                        'Tillbaka till startsidan?',
+                        'Pågående spelomgång avslutas om du går tillbaka till startsidan.',
+                        () => this.switchView('start')
+                    );
+                } else {
+                    this.switchView('start');
+                }
+            },
+
+            toggleSnow() {
+                this.snowEnabled = !this.snowEnabled;
+                document.getElementById('snow-status-text').textContent = `Snö: ${this.snowEnabled ? 'På' : 'Av'}`;
+                const canvas = document.getElementById('snow-canvas');
+                if (this.snowEnabled) {
+                    canvas.classList.remove('hidden');
+                    SnowEffect.start();
+                } else {
+                    canvas.classList.add('hidden');
+                    SnowEffect.stop();
+                }
+            },
+
+            toggleSound() {
+                SoundFX.enabled = !SoundFX.enabled;
+                document.getElementById('sound-icon').innerHTML = SoundFX.enabled
+                    ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>'
+                    : '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>';
+                document.getElementById('sound-status-text').textContent = `Ljud: ${SoundFX.enabled ? 'På' : 'Av'}`;
+                if (SoundFX.enabled) SoundFX.click();
+            },
+
+            toggleFullscreen() {
+                SoundFX.click();
+                const docEl = document.documentElement;
+                const isNativeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+
+                const enterCssFallback = () => {
+                    docEl.classList.add('css-fullscreen');
+                    document.body.classList.add('css-fullscreen');
+                    this.updateFullscreenUI();
+                };
+
+                const exitCssFallback = () => {
+                    docEl.classList.remove('css-fullscreen');
+                    document.body.classList.remove('css-fullscreen');
+                    this.updateFullscreenUI();
+                };
+
+                if (isNativeFs) {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    } else if (document.webkitExitFullscreen) {
+                        document.webkitExitFullscreen();
+                    }
+                } else if (document.body.classList.contains('css-fullscreen')) {
+                    exitCssFallback();
+                } else {
+                    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+                    if (req) {
+                        try {
+                            const res = req.call(docEl);
+                            if (res && typeof res.catch === 'function') {
+                                res.catch(() => enterCssFallback());
+                            }
+                        } catch (e) {
+                            enterCssFallback();
+                        }
+                    } else {
+                        enterCssFallback();
+                    }
+                }
+            },
+
+            updateFullscreenUI() {
+                const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains('css-fullscreen'));
+                const iconEl = document.getElementById('fullscreen-icon');
+                const textEl = document.getElementById('fullscreen-status-text');
+                if (isFs) {
+                    textEl.textContent = 'Avsluta helskärm';
+                    iconEl.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 9H4m5 0V4m0 5L3 3m12 6h5m-5 0V4m0 5l6-6M9 15H4m5 0v5m0-5l-6 6m12-6h5m-5 0v5m0-5l6 6"/></svg>';
+                } else {
+                    textEl.textContent = 'Helskärm';
+                    iconEl.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>';
+                }
+                if (typeof SnowEffect !== 'undefined') {
+                    SnowEffect.resize();
+                }
+            },
+
+            escapeHtml(str) {
+                if (typeof str !== 'string') return '';
+                return str
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+        };
+
+        /**
+         * Animerat snöfall i bakgrunden
+         */
+        const SnowEffect = {
+            canvas: null,
+            ctx: null,
+            flakes: [],
+            animId: null,
+            running: false,
+
+            init() {
+                this.canvas = document.getElementById('snow-canvas');
+                if (!this.canvas) return;
+                this.ctx = this.canvas.getContext('2d');
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+            },
+
+            resize() {
+                if (!this.canvas) return;
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+                const count = Math.min(90, Math.floor(window.innerWidth / 16));
+                if (this.flakes.length === 0) {
+                    for (let i = 0; i < count; i++) {
+                        this.flakes.push(this.createFlake(true));
+                    }
+                }
+            },
+
+            createFlake(randomY = false) {
+                return {
+                    x: Math.random() * (this.canvas ? this.canvas.width : window.innerWidth),
+                    y: randomY ? Math.random() * (this.canvas ? this.canvas.height : window.innerHeight) : -10,
+                    radius: Math.random() * 2.5 + 1,
+                    speedY: Math.random() * 0.9 + 0.4,
+                    speedX: Math.random() * 0.6 - 0.3,
+                    opacity: Math.random() * 0.5 + 0.25
+                };
+            },
+
+            start() {
+                if (!this.canvas) this.init();
+                if (this.running || !this.canvas) return;
+                this.running = true;
+                const loop = () => {
+                    if (!this.running) return;
+                    this.update();
+                    this.animId = requestAnimationFrame(loop);
+                };
+                loop();
+            },
+
+            stop() {
+                this.running = false;
+                if (this.animId) {
+                    cancelAnimationFrame(this.animId);
+                    this.animId = null;
+                }
+                if (this.ctx && this.canvas) {
+                    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                }
+            },
+
+            update() {
+                const { ctx, canvas } = this;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#ffffff';
+
+                for (let i = 0; i < this.flakes.length; i++) {
+                    const f = this.flakes[i];
+                    f.y += f.speedY;
+                    f.x += f.speedX;
+
+                    if (f.y > canvas.height + 5) {
+                        this.flakes[i] = this.createFlake(false);
+                    }
+                    if (f.x > canvas.width + 5) f.x = -5;
+                    if (f.x < -5) f.x = canvas.width + 5;
+
+                    ctx.globalAlpha = f.opacity;
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+            }
+        };
+
+        /**
+         * Konfetti-effekt för vinnarskärmen
+         */
+        const ConfettiEffect = {
+            canvas: null,
+            ctx: null,
+            particles: [],
+            animId: null,
+            running: false,
+            colors: ['#fbbf24', '#ef4444', '#10b981', '#f8fafc', '#f59e0b'],
+
+            init() {
+                this.canvas = document.getElementById('confetti-canvas');
+                if (!this.canvas) return;
+                this.ctx = this.canvas.getContext('2d');
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+            },
+
+            resize() {
+                if (!this.canvas) return;
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            },
+
+            start() {
+                if (!this.canvas) this.init();
+                if (!this.canvas) return;
+                this.canvas.classList.remove('hidden');
+                this.resize();
+                this.particles = [];
+                for (let i = 0; i < 120; i++) {
+                    this.particles.push({
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height - this.canvas.height,
+                        w: Math.random() * 10 + 6,
+                        h: Math.random() * 6 + 4,
+                        color: this.colors[Math.floor(Math.random() * this.colors.length)],
+                        speedY: Math.random() * 3 + 2,
+                        speedX: Math.random() * 2 - 1,
+                        angle: Math.random() * Math.PI * 2,
+                        spin: Math.random() * 0.12 - 0.06
+                    });
+                }
+                if (this.running) return;
+                this.running = true;
+                const loop = () => {
+                    if (!this.running) return;
+                    this.update();
+                    this.animId = requestAnimationFrame(loop);
+                };
+                loop();
+            },
+
+            stop() {
+                this.running = false;
+                if (this.animId) {
+                    cancelAnimationFrame(this.animId);
+                    this.animId = null;
+                }
+                if (this.ctx && this.canvas) {
+                    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                    this.canvas.classList.add('hidden');
+                }
+            },
+
+            update() {
+                const { ctx, canvas } = this;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (let i = 0; i < this.particles.length; i++) {
+                    const p = this.particles[i];
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    p.angle += p.spin;
+
+                    if (p.y > canvas.height + 20) {
+                        p.y = -20;
+                        p.x = Math.random() * canvas.width;
+                    }
+
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.angle);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                }
+            }
+        };
+
+        // Starta applikationen när sidan laddats klart
+        window.onload = function () {
+            app.init();
+        };
+    </script>
+</body>
+</html>
